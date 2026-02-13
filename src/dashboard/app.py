@@ -78,7 +78,11 @@ try:
     col1, col2, col3, col4 = st.columns(4)
     
     with col1:
-        revenue = today_report['total_revenue'] if today_report else 0
+        # FIX: Check if today_report exists and has total_revenue
+        if today_report and 'total_revenue' in today_report:
+            revenue = today_report['total_revenue']
+        else:
+            revenue = 0
         st.metric(
             "Today's Revenue",
             f"${revenue:,.2f}",
@@ -88,9 +92,11 @@ try:
     
     with col2:
         low_stock = db.get_low_stock_products()
+        # FIX: Check if low_stock is DataFrame and not empty
+        low_stock_count = len(low_stock) if low_stock is not None and not low_stock.empty else 0
         st.metric(
             "Low Stock Items",
-            len(low_stock) if low_stock is not None else 0,
+            low_stock_count,
             delta=None,
             help="Products below reorder level"
         )
@@ -101,6 +107,7 @@ try:
             "SELECT COUNT(*) as count FROM products", 
             db.engine
         )
+        # FIX: Safely get the count
         product_count = products_df.iloc[0]['count'] if not products_df.empty else 0
         st.metric("Total Products", product_count, help="Active products in inventory")
     
@@ -110,12 +117,23 @@ try:
             "SELECT COUNT(*) as count FROM customers", 
             db.engine
         )
+        # FIX: Safely get the count
         customer_count = customers_df.iloc[0]['count'] if not customers_df.empty else 0
         st.metric("Total Customers", customer_count, help="Registered customers")
         
 except Exception as e:
     st.error(f"Error loading KPIs: {str(e)}")
-
+    # Show fallback metrics
+    col1, col2, col3, col4 = st.columns(4)
+    with col1:
+        st.metric("Today's Revenue", "$0", help="No data available")
+    with col2:
+        st.metric("Low Stock Items", "0", help="No data available")
+    with col3:
+        st.metric("Total Products", "0", help="No data available")
+    with col4:
+        st.metric("Total Customers", "0", help="No data available")
+        
 st.markdown("---")
 
 # Charts Row 1
